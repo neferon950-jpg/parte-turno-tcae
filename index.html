@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#176b58">
+<meta name="description" content="Parte de turno TCAE para hasta 15 pacientes">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Parte de Turno TCAE</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#17221f;background:#f3f6f5}
+body{margin:0;padding:14px}
+header{background:#176b58;color:white;padding:16px;border-radius:12px;margin-bottom:12px}
+h1{font-size:22px;margin:0 0 6px}
+.sub{font-size:13px;opacity:.9}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button{border:0;border-radius:8px;padding:10px 13px;background:#176b58;color:#fff;font-weight:600}
+button.secondary{background:#e1ebe7;color:#174b3e}
+button.danger{background:#a33b3b}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+label{font-size:12px;font-weight:700;display:block}
+input,select,textarea{box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #bdcbc5;border-radius:6px;background:white;font:14px Arial}
+.patient{background:white;border:1px solid #d5dfda;border-radius:10px;padding:12px;margin:10px 0}
+.patient h2{font-size:16px;margin:0 0 10px;color:#176b58}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}
+.wide{grid-column:1/-1}
+.check{display:flex;align-items:center;gap:7px;margin-top:8px}
+.check input{width:auto;margin:0}
+.check label{font-size:13px}
+textarea{min-height:58px;resize:vertical}
+.small{font-size:12px;color:#53645e}
+@media print{
+ body{background:white;padding:0}
+ header{background:white;color:black;border:1px solid #777}
+ .toolbar,.no-print{display:none!important}
+ .patient{break-inside:avoid;border:1px solid #777;margin:6px 0;padding:8px}
+ input,select,textarea{border:0;padding:2px;appearance:none;-webkit-appearance:none;background:transparent}
+ textarea{resize:none;overflow:visible}
+ select::-ms-expand{display:none}
+ .check input{display:inline-block}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>PARTE DE TURNO TCAE</h1>
+<div class="sub">Registro de seguimiento · Hasta 15 pacientes · Datos guardados en este dispositivo</div>
+</header>
+<div class="meta">
+<label>Fecha<input id="fecha" type="date"></label>
+<label>Turno<select id="turno"><option>Mañana</option><option>Tarde</option><option>Noche</option></select></label>
+<label>Unidad / planta<input id="unidad" placeholder="Unidad o planta"></label>
+<label>Profesional<input id="profesional" placeholder="Iniciales (evita datos personales)"></label>
+</div>
+<div class="toolbar no-print">
+<button onclick="guardar()">Guardar turno</button>
+<button class="secondary" onclick="recuperar()">Recuperar turno</button>
+<button class="secondary" onclick="window.print()">Imprimir / Guardar PDF</button>
+<button class="secondary" onclick="exportar()">Exportar copia</button>
+<button class="danger" onclick="limpiar()">Nuevo turno</button>
+</div>
+<div id="pacientes"></div>
+<p class="small no-print">Consejo: evita introducir nombres completos, DNI u otros datos identificativos. Esta herramienta no sustituye el registro clínico oficial.</p>
+<script>
+const pacientes=document.getElementById('pacientes');
+const opts=(a)=>a.map(x=>`<option>${x}</option>`).join('');
+for(let i=1;i<=15;i++){
+ const n=document.createElement('section'); n.className='patient';
+ n.innerHTML=`<h2>Paciente ${i}</h2><div class="fields">
+ <label>Habitación<input data-k="habitacion"></label>
+ <label>Diagnóstico / motivo<input data-k="diagnostico"></label>
+ <label>Estado<select data-k="estado"><option value=""></option>${opts(['AUTÓNOMO','SEMI DEPENDIENTE','DEPENDIENTE'])}</select></label>
+ <div><div class="check"><input type="checkbox" data-k="cp" id="cp${i}"><label for="cp${i}">C.P.</label></div><div class="check"><input type="checkbox" data-k="espesantes" id="esp${i}"><label for="esp${i}">Dieta con espesantes</label></div></div>
+ <label>O₂<select data-k="o2"><option value=""></option>${opts(Array.from({length:20},(_,j)=>(j+1)*0.5+' L/min'))}</select></label>
+ <label>SV<input data-k="sv"></label><label>PÑ<input data-k="pn"></label>
+ <label>COLOS<input data-k="colos"></label><label>Últ. depo<input data-k="depo"></label>
+ <label>DIURESIS<input data-k="diuresis"></label>
+ <label class="wide">Pruebas / muestras / Qx<textarea data-k="pruebas"></textarea></label>
+ <label class="wide">Observaciones<textarea data-k="observaciones"></textarea></label>
+ <label>Opciones observaciones<select data-k="obsop"><option value=""></option><option>DBT</option><option>BMT</option></select></label>
+ </div>`;
+ pacientes.appendChild(n);
+}
+document.getElementById('fecha').value=new Date().toISOString().slice(0,10);
+function datos(){
+ return {fecha:fecha.value,turno:document.getElementById('turno').value,unidad:unidad.value,profesional:profesional.value,
+ pacientes:[...document.querySelectorAll('.patient')].map(p=>Object.fromEntries([...p.querySelectorAll('[data-k]')].map(e=>[e.dataset.k,e.type==='checkbox'?e.checked:e.value])))};
+}
+function aplicar(d){
+ fecha.value=d.fecha||'';document.getElementById('turno').value=d.turno||'Mañana';unidad.value=d.unidad||'';profesional.value=d.profesional||'';
+ document.querySelectorAll('.patient').forEach((p,i)=>{const x=d.pacientes?.[i]||{};p.querySelectorAll('[data-k]').forEach(e=>{if(e.type==='checkbox')e.checked=!!x[e.dataset.k];else e.value=x[e.dataset.k]||''})});
+}
+function guardar(){localStorage.setItem('parteTCAE',JSON.stringify(datos()));alert('Turno guardado en este dispositivo y navegador.');}
+function recuperar(){const d=localStorage.getItem('parteTCAE');if(!d){alert('No hay ningún turno guardado en este navegador.');return;}aplicar(JSON.parse(d));alert('Turno recuperado.');}
+function exportar(){const b=new Blob([JSON.stringify(datos(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='parte-tcae-'+(fecha.value||'turno')+'.json';a.click();URL.revokeObjectURL(a.href);}
+function limpiar(){if(confirm('¿Empezar un turno nuevo? Exporta o guarda antes si necesitas conservar el actual.')){aplicar({fecha:new Date().toISOString().slice(0,10),turno:'Mañana',pacientes:[]});}}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+</script>
+</body></html>
